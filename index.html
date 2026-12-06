@@ -3,12 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>تحدي ألغاز التقنية</title>
+<title>تحدي ألغاز التقنية — مهرجان الأنشطة الطلابية</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: a circuit-board scoreboard, one row of ten tiles per level, host-run team play. */
 :root{--bg:#0e1424;--panel:#161e33;--panel2:#1d2745;--line:#2a3552;--ink:#e8ecf6;--mute:#93a0bf;
 --l1:#4fd1c5;--l2:#f5b942;--l3:#ff7a6b;--ok:#6fdc8c;--bad:#ff7a6b;
 --t1:#7aa7ff;--t2:#f08fc0;--t3:#b7e36a;--t4:#ffb35c;
@@ -34,9 +33,10 @@ h1,h2,h3{font-family:var(--display);margin:0;font-weight:700;text-wrap:balance}
 .top h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.1;letter-spacing:.01em}
 .top h1 b{color:var(--l2);font-weight:700}
 .top p{margin:6px 0 0;color:var(--mute)}
-.top .meta{display:flex;gap:8px;flex-wrap:wrap}
+.top .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 12px;font-size:.88rem;color:var(--mute)}
 .chip i{font-style:normal;color:var(--ink);font-family:var(--display);font-size:1rem}
+.day-pill{background:var(--panel2);border:1px solid var(--l2);color:var(--l2);border-radius:999px;padding:3px 14px;font-family:var(--display);font-size:.95rem}
 </style>
 <div class="wrap">
 <div>
@@ -44,6 +44,7 @@ h1,h2,h3{font-family:var(--display);margin:0;font-weight:700;text-wrap:balance}
 <p>ثلاثون لغزاً في ثلاثة مستويات، والفرق تتنافس على 300 نقطة.</p>
 </div>
 <div class="meta" aria-label="ملخص المسابقة">
+<span class="day-pill" id="activeDayBadge">حزمة اليوم الثاني</span>
 <span class="chip">سهل <i>5</i> نقاط</span>
 <span class="chip">متوسط <i>10</i> نقاط</span>
 <span class="chip">صعب <i>15</i> نقطة</span>
@@ -59,6 +60,12 @@ h1,h2,h3{font-family:var(--display);margin:0;font-weight:700;text-wrap:balance}
 @media (max-width:820px){#setup{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
 .card h2{font-size:1.5rem;margin-bottom:12px}
+.days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.days button{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);text-align:start;transition:.15s}
+.days button strong{display:block;font-family:var(--display);font-size:1.1rem}
+.days button small{display:block;font-size:.8rem;color:var(--mute)}
+.days button[aria-pressed="true"]{background:rgba(245,185,66,.14);border-color:var(--l2)}
+.days button[aria-pressed="true"] strong{color:var(--l2)}
 .count{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
 .count button{min-width:56px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-family:var(--display);font-size:1.15rem}
 .count button[aria-pressed="true"]{background:var(--l2);color:#1a1405;border-color:var(--l2)}
@@ -78,7 +85,9 @@ h1,h2,h3{font-family:var(--display);margin:0;font-weight:700;text-wrap:balance}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:8px}
 </style>
 <div class="card">
-<h2 id="setupTitle">فرق المسابقة</h2>
+<h2 id="setupTitle">إعداد المسابقة</h2>
+<span class="lbl" id="dayLbl">اختر حزمة الأسئلة (يوم المهرجان)</span>
+<div class="days" role="group" aria-labelledby="dayLbl" id="dayBtns"></div>
 <span class="lbl" id="cntLbl">عدد الفرق</span>
 <div class="count" role="group" aria-labelledby="cntLbl" id="countBtns"></div>
 <span class="lbl">أسماء الفرق</span>
@@ -137,7 +146,7 @@ h1,h2,h3{font-family:var(--display);margin:0;font-weight:700;text-wrap:balance}
 <div class="bar">
 <span id="progress"></span>
 <span style="display:flex;gap:10px;flex-wrap:wrap">
-<button class="ghost" id="resetBtn" type="button">تغيير الفرق</button>
+<button class="ghost" id="resetBtn" type="button">تغيير الفرق أو اليوم</button>
 <button class="ghost" id="finishBtn" type="button">إنهاء وعرض النتيجة</button>
 </span>
 </div>
@@ -209,53 +218,118 @@ h1,h2,h3{font-family:var(--display);margin:0;font-weight:700;text-wrap:balance}
 </div>
 
 <script>
-const LEVELS=[
-{name:"المستوى الأول",tag:"سهل",pts:5,secs:15,c:"var(--l1)",items:[
-["لي مفاتيح كثيرة ولا أفتح أي باب، فمن أنا؟","لوحة المفاتيح"],
-["أتحرك على مكتبك وتنقر بي لتختار ما تريد، فمن أنا؟","الفأرة"],
-["يسمونني عقل الحاسوب لأني أنفذ التعليمات، فمن أنا؟","المعالج (CPU)"],
-["ذاكرة تنسى كل ما فيها عند انقطاع الكهرباء، فمن أنا؟","RAM"],
-["أتكون من 8 بتات، فمن أنا؟","البايت"],
-["شبكة عالمية تربط ملايين الشبكات، فمن أنا؟","الإنترنت"],
-["برنامج تفتح به صفحات المواقع، فمن أنا؟","المتصفح"],
-["أدير موارد الجهاز وأشغل عليه بقية البرامج، فمن أنا؟","نظام التشغيل"],
-["برنامج خبيث ألتصق بالملفات وأنسخ نفسي، فمن أنا؟","الفيروس"],
-["تحفظني ولا تشاركني أحداً، وبدوني لا تدخل حسابك، فمن أنا؟","كلمة المرور"]]},
-{name:"المستوى الثاني",tag:"متوسط",pts:10,secs:30,c:"var(--l2)",items:[
-["أترجم أسماء المواقع إلى عناوين IP، فمن أنا؟","DNS"],
-["أوزع عناوين IP على الأجهزة تلقائياً، فمن أنا؟","DHCP"],
-["أوجه حزم البيانات بين الشبكات المختلفة، فمن أنا؟","الموجه (Router)"],
-["أحرس الشبكة وأسمح بالاتصال أو أمنعه حسب قواعد محددة، فمن أنا؟","الجدار الناري (Firewall)"],
-["رسالة تنتحل صفة جهة موثوقة لتسرق بياناتك، فما أنا؟","التصيد الاحتيالي (Phishing)"],
-["نظام عد لا يعرف إلا الصفر والواحد، فما أنا؟","النظام الثنائي (Binary)"],
-["أميز كل سجل في الجدول ولا أتكرر، فمن أنا؟","المفتاح الأساسي (Primary Key)"],
-["لغة تستعلم بها عن البيانات في قواعد البيانات العلائقية، فمن أنا؟","SQL"],
-["خطأ في البرنامج اسمي بالإنجليزية يعني حشرة، فمن أنا؟","Bug"],
-["بروتوكول تصفح يشفر البيانات بين المتصفح والموقع، فمن أنا؟","HTTPS"]]},
-{name:"المستوى الثالث",tag:"صعب",pts:15,secs:45,c:"var(--l3)",items:[
-["آخر من يدخل إليّ أول من يخرج، فمن أنا؟","المكدس (Stack)"],
-["أول من يدخل إليّ أول من يخرج، فمن أنا؟","الطابور (Queue)"],
-["دالة تستدعي نفسها حتى تصل إلى شرط التوقف، فما اسم هذا الأسلوب؟","الاستدعاء الذاتي (Recursion)"],
-["أبحث في قائمة مرتبة بتقسيمها إلى نصفين في كل خطوة، فمن أنا؟","البحث الثنائي (Binary Search)"],
-["ما رقم طبقة الشبكة، المسؤولة عن التوجيه، في نموذج OSI؟","الثالثة (Network Layer)"],
-["ما رقم المنفذ الافتراضي لبروتوكول HTTPS؟","443"],
-["عمليتان تنتظر كل منهما مورداً تحجزه الأخرى فلا تتقدمان، فما اسم الحالة؟","الجمود (Deadlock)"],
-["تشفير يستخدم مفتاحاً عاماً وآخر خاصاً، فما اسمه؟","التشفير غير المتماثل (Asymmetric Encryption)"],
-["ما قيمة العدد الست عشري FF بالنظام العشري؟","255"],
-["هجوم يدس أوامر قاعدة بيانات داخل حقول الإدخال، فما اسمه؟","حقن SQL (SQL Injection)"]]}
+const PACKS=[
+  {
+    id:"day2",
+    title:"اليوم الثاني",
+    sub:"أساسيات التقنية، الذكاء الاصطناعي، والويب",
+    levels:[
+      {name:"المستوى الأول",tag:"سهل",pts:5,secs:15,c:"var(--l1)",items:[
+        ["مربع صغير أبيض وأسود تمسحه بكاميرا هاتفك ليفتح لك رابطاً أو قائمة، فمن أنا؟","رمز الاستجابة السريعة (QR Code)"],
+        ["حفظ ملفاتك وصورك في خوادم عبر الإنترنت بدلاً من ذاكرة هاتفك، فما اسم هذه التقنية؟","الحوسبة السحابية (Cloud)"],
+        ["تقنية لاسلكية قصيرة المدى تربط سماعتك أو ساعتك بهاتفك وسُميت باسم ملك فايكنغ، فمن أنا؟","البلوتوث (Bluetooth)"],
+        ["تستخدم إصبعي لإيقاظ هاتفك أو فتح قفله دون كتابة أي حرف، فمن أنا؟","مستشعر البصمة"],
+        ["أحمل ملفاتك في جيبك وأدخل في منفذ صغير بالحاسوب، فمن أنا؟","ذاكرة الفلاش (USB Flash Drive)"],
+        ["نظام تشغيل مفتوح المصدر شعاره بطريق، فمن هو؟","لينكس (Linux)"],
+        ["زر أو اختصار يعيدك خطوة للوراء إذا أخطأت في الكتابة أو التصميم، فما هو؟","التراجع (Undo / Ctrl+Z)"],
+        ["امتداد شهير للصور يدعم الخلفية الشفافة، فما حروفه الثلاثة؟","PNG"],
+        ["أعالج الرسوميات والألعاب وتدريب نماذج الذكاء الاصطناعي بسرعة فائقة، فمن أنا؟","بطاقة الرسوميات (GPU)"],
+        ["أحول المستندات الورقية والصور المطبوعة إلى ملفات رقمية داخل الحاسوب، فمن أنا؟","الماسح الضوئي (Scanner)"]
+      ]},
+      {name:"المستوى الثاني",tag:"متوسط",pts:10,secs:30,c:"var(--l2)",items:[
+        ["برنامج يترجم الكود البرمجي كاملاً إلى لغة الآلة دفعة واحدة قبل تشغيله، فمن أنا؟","المترجم (Compiler)"],
+        ["طبقة أمان ثانية تطلب رمزاً على هاتفك بجانب كلمة المرور، فما اسمها؟","المصادقة الثنائية (2FA)"],
+        ["نفق مشفر يخفي عنوانك الحقيقي ويحمي اتصالك على الشبكات العامة، فما اختصاري؟","VPN"],
+        ["لغة تنسيق تمنح صفحات الويب ألوانها وخطوطها وتصميمها الجذاب، فما اختصاري؟","CSS"],
+        ["نموذج ذكاء اصطناعي يتدرب على كميات ضخمة من النصوص ليفهم اللغة ويكتبها، فما اختصاره؟","LLM"],
+        ["ملف نصي صغير يضعه الموقع في متصفحك ليتذكر تسجيل دخولك وتفضيلاتك، فمن أنا؟","ملفات تعريف الارتباط (Cookies)"],
+        ["بريد إلكتروني مزعج يصلك بكميات كبيرة دون أن تطلبه، فما اسمه الشائع؟","الرسائل غير المرغوب فيها (Spam)"],
+        ["نظام يتحكم في إصدارات الكود ويتيح للمبرمجين العمل معاً دون تضارب، وهو أساس GitHub، فمن هو؟","Git"],
+        ["أصغر وحدة إضاءة ولون تتكون منها صورة شاشتك، فمن أنا؟","البكسل (Pixel)"],
+        ["برمجية خبيثة تقفل ملفاتك وتطلب مبلغاً مالياً لفك تشفيرها، فما اسمها؟","برمجية الفدية (Ransomware)"]
+      ]},
+      {name:"المستوى الثالث",tag:"صعب",pts:15,secs:45,c:"var(--l3)",items:[
+        ["اختبار شهير ابتكره عالم حاسوب بريطاني لقياس قدرة الآلة على محاكاة ذكاء الإنسان، فما اسمه؟","اختبار تورينج (Turing Test)"],
+        ["نظام أسماء النطاقات اللامركزي الذي أطلقته أبل أو معيار توصيل الويب؛ لا، أنا الجسر البرمجي الذي يسمح لتطبيقين بالتحدث معاً، فما اختصاري؟","API"],
+        ["خوارزمية فرز تقارن كل عنصرين متجاورين وتبدلهما حتى تطفو القيم الكبرى للأعلى كالفقاعات، فما اسمها؟","الفرز الفقاعي (Bubble Sort)"],
+        ["عبارة شهيرة طبعها أول برنامج يكتبه المبرمجون عند تعلم أي لغة برمجة جديدة، فما هي؟","Hello, World!"],
+        ["هجوم سيبراني يُغرق الخادم بملايين الطلبات الوهمية من أجهزة متعددة لإسقاطه، فما اختصاره؟","DDoS"],
+        ["تخزين البيانات مؤقتاً في مكان سريع الوصول لتسريع تحميلها في المرات القادمة، فما اسم العملية؟","التخزين المؤقت (Caching)"],
+        ["من أول مبرمجة في التاريخ كتبت خوارزمية لآلة تشارلز بابيج التحليلية؟","آدا لوفليس (Ada Lovelace)"],
+        ["معامل منطقي لا يعطي «صحيح» إلا إذا كان كلا الشرطين صحيحين معاً، فما اسمه؟","AND"],
+        ["صيغة خفيفة لتبادل البيانات بين الخادم والمتصفح تعتمد على أزواج المفتاح والقيمة، فما اختصارها؟","JSON"],
+        ["تقنية تتيح تشغيل عدة أنظمة تشغيل مستقلة على جهاز حاسوب فيزيائي واحد في الوقت نفسه، فما اسمها؟","المحاكاة الافتراضية (Virtualization)"]
+      ]}
+    ]
+  },
+  {
+    id:"day3",
+    title:"اليوم الثالث",
+    sub:"تحديات التشفير، الخوارزميات، وتاريخ الحوسبة",
+    levels:[
+      {name:"المستوى الأول",tag:"سهل",pts:5,secs:15,c:"var(--l1)",items:[
+        ["أول شاشة تراها عند تشغيل الحاسوب وتضع عليها اختصاراتك وسلة المهملات، فما اسمها؟","سطح المكتب (Desktop)"],
+        ["تقنية تتيح لك الدفع ببطاقتك أو هاتفك بمجرد تقريبها من جهاز المحاسبة، فما اختصارها؟","NFC"],
+        ["ذاكرة تخزين سريعة جداً في الحواسيب الحديثة لا تحتوي على أجزاء ميكانيكية متحركة، فما اختصارها؟","SSD"],
+        ["تحديث برمجي يصدر لإصلاح ثغرة أمنية أو خطأ عاجل في النظام، فما اسمه بالإنجليزية؟","Patch"],
+        ["شبكة لاسلكية محلية تربط أجهزتك بالإنترنت داخل المنزل أو الجامعة، فمن أنا؟","Wi-Fi"],
+        ["الجزء الملموس من الحاسوب كالشاشة واللوحة الأم والأسلاك، فما اسمه؟","العتاد الصلب (Hardware)"],
+        ["أيقونة القفل بجانب رابط الموقع في المتصفح تدل على أن اتصالك ماذا؟","مشفر / آمن (Encrypted)"],
+        ["اختصار لوحة مفاتيح ينسخ النص أو الملف المحدد دون حذفه من مكانه، فما هو؟","Ctrl + C"],
+        ["أول رسالة بريد إلكتروني في التاريخ احتوت على رمز يفصل اسم المستخدم عن اسم الخادم، فما هو الرمز؟","@"],
+        ["تقنية تدمج عناصر رقمية ثلاثية الأبعاد مع عالمك الحقيقي عبر كاميرا الهاتف، فما اسمها؟","الواقع المعزز (AR)"]
+      ]},
+      {name:"المستوى الثاني",tag:"متوسط",pts:10,secs:30,c:"var(--l2)",items:[
+        ["لغة البرمجة الأشهر في الذكاء الاصطناعي وتحليل البيانات وتحمل اسم أفعى، فمن هي؟","بايثون (Python)"],
+        ["نظام ألوان للشاشات يمزج الأحمر والأخضر والأزرق لإنتاج ملايين الألوان، فما اختصاره؟","RGB"],
+        ["برمجية تتنكر في هيئة برنامج مفيد أو لعبة مجانية لتخدعك وتثبت نفسها، فما اسمها الأسطوري؟","حصان طروادة (Trojan Horse)"],
+        ["أمر في سطر الأوامر يختبر وصول الإشارة إلى خادم معين ويقيس زمن الاستجابة، فما اسمه؟","Ping"],
+        ["هجوم يعتمد على خداع البشر نفسياً لإفشاء معلومات سرية دون اختراق تقني، فما اسمه؟","الهندسة الاجتماعية (Social Engineering)"],
+        ["مخترع شبكة الويب العالمية (World Wide Web) وأول متصفح وخادم ويب، فمن هو؟","تيم بيرنرز لي (Tim Berners-Lee)"],
+        ["أداة في محررات الكود تقترح عليك إكمال السطر البرمجي تلقائياً أثناء الكتابة، فما اسمها؟","الإكمال التلقائي (Autocomplete)"],
+        ["ملف أو نص يصف للمبرمجين كيفية استخدام المكتبة أو المشروع ويكون اسمه غالباً بأحرف كبيرة، فما هو؟","README"],
+        ["بروتوكول بسيط يُستخدم لنقل الملفات بين الحاسوب والخادم عبر الشبكة، فما اختصاره؟","FTP"],
+        ["تطبيقات وخدمات مجانية الكود يمكن لأي مطور الاطلاع على شفرتها وتطويرها، فما وصفها؟","مفتوحة المصدر (Open Source)"]
+      ]},
+      {name:"المستوى الثالث",tag:"صعب",pts:15,secs:45,c:"var(--l3)",items:[
+        ["دالة رياضية تحوّل أي نص إلى بصمة رقمية ثابتة الطول في اتجاه واحد ولا يمكن عكسها، فما اسمها؟","دالة التجزئة (Hash Function)"],
+        ["حلقة برمجية لا يتحقق شرط توقفها أبداً فتظل تدور إلى ما لا نهاية، فما اسمها؟","الحلقة اللانهائية (Infinite Loop)"],
+        ["آلة تشفير ألمانية شهيرة استُخدمت في الحرب العالمية الثانية وفك شفرتها فريق آلان تورينج، فما اسمها؟","إنيجما (Enigma)"],
+        ["ما عدد القيم المختلفة التي يمكن تمثيلها باستخدام بايت واحد (8 بت)؟","256 قيمة (من 0 إلى 255)"],
+        ["نوع من قواعد البيانات لا يعتمد على الجداول والعلاقات التقليدية ويخزن البيانات كوثائق أو أزواج، فما اسمه؟","NoSQL"],
+        ["أول حاسوب إلكتروني رقمي متعدد الأغراض بُني عام 1945 وكان يزن نحو 30 طناً، فما اختصار اسمه؟","ENIAC"],
+        ["أسلوب في البرمجة ينظم الكود في هيئة «كائنات» و«فئات» تجمع البيانات والدوال معاً، فما اختصاره؟","OOP (البرمجة كائنية التوجه)"],
+        ["مساحة في الذاكرة يتجاوز فيها البرنامج الحد المخصص له فيكتب فوق بيانات مجاورة، وهي ثغرة شهيرة، فما اسمها؟","تجاوز سعة المخزن المؤقت (Buffer Overflow)"],
+        ["سجل رقمي موزع ومشفر تُربط فيه المعاملات في كتل متسلسلة يصعب تزويرها، فما اسمه؟","سلسلة الكتل (Blockchain)"],
+        ["مؤسس نظام لينكس ونظام التحكم بالإصدارات Git، فمن هو؟","لينوس تورفالدس (Linus Torvalds)"]
+      ]}
+    ]
+  }
 ];
+
 const SHAPES=["●","■","▲","◆"],COLORS=["var(--t1)","var(--t2)","var(--t3)","var(--t4)"];
 const DEFAULT_NAMES=["الفريق الأول","الفريق الثاني","الفريق الثالث","الفريق الرابع"];
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(1);
 const TOTAL=30;
 
-let S={teams:[],done:{},next:0,playing:false};
-let setupCount=2,setupNames=DEFAULT_NAMES.slice();
+let S={packIdx:0,teams:[],done:{},next:0,playing:false};
+let setupPack=0,setupCount=2,setupNames=DEFAULT_NAMES.slice();
 let Q=null,timer=null;
+
+function getLevels(){return PACKS[S.packIdx].levels}
 
 /* ---------- setup ---------- */
 function renderSetup(){
+  const db=$("dayBtns");db.innerHTML="";
+  PACKS.forEach((p,idx)=>{
+    const b=document.createElement("button");b.type="button";
+    b.setAttribute("aria-pressed",String(idx===setupPack));
+    b.innerHTML="<strong>"+p.title+"</strong><small>"+p.sub+"</small>";
+    b.onclick=()=>{readNames();setupPack=idx;$("activeDayBadge").textContent="حزمة "+p.title;renderSetup()};
+    db.appendChild(b);
+  });
+
   const cb=$("countBtns");cb.innerHTML="";
   for(let n=1;n<=4;n++){
     const b=document.createElement("button");b.type="button";b.textContent=n;
@@ -275,7 +349,8 @@ function renderSetup(){
 function readNames(){for(let i=0;i<setupCount;i++){const el=$("nm"+i);if(el)setupNames[i]=el.value.trim()||DEFAULT_NAMES[i]}}
 function startGame(){
   readNames();
-  S={teams:Array.from({length:setupCount},(_,i)=>({name:setupNames[i],score:0})),done:{},next:0,playing:true};
+  S={packIdx:setupPack,teams:Array.from({length:setupCount},(_,i)=>({name:setupNames[i],score:0})),done:{},next:0,playing:true};
+  $("activeDayBadge").textContent="حزمة "+PACKS[S.packIdx].title;
   showGame();
 }
 
@@ -298,7 +373,7 @@ function renderScore(bumpIdx){
 }
 function renderBoard(){
   const b=$("board");b.innerHTML="";
-  LEVELS.forEach((L,li)=>{
+  getLevels().forEach((L,li)=>{
     const row=document.createElement("div");row.className="lvl";row.style.setProperty("--c",L.c);
     const h=document.createElement("div");h.className="lh";
     h.innerHTML="<h3></h3><span></span>";
@@ -321,27 +396,27 @@ function renderBoard(){
     row.append(h,g);b.appendChild(row);
   });
   const n=Object.keys(S.done).length;
-  $("progress").textContent="أُجيب عن "+n+" من "+TOTAL+" لغزاً";
+  $("progress").textContent=PACKS[S.packIdx].title+" · أُجيب عن "+n+" من "+TOTAL+" لغزاً";
 }
 
 /* ---------- question ---------- */
 function openQ(li,i){
-  const L=LEVELS[li],T=S.teams.length;
+  const L=getLevels()[li],T=S.teams.length;
   Q={li,i,k:li+"-"+i,order:Array.from({length:T},(_,j)=>(S.next+j)%T),pos:0,half:false,phase:"ask",end:0,note:"",shown:false};
   $("qBox").style.setProperty("--c",L.c);
   $("qModal").hidden=false;
   startTimer();drawQ();
   $("qActs").querySelector("button")?.focus();
 }
-function curPts(){const b=LEVELS[Q.li].pts;return Q.half?b/2:b}
+function curPts(){const b=getLevels()[Q.li].pts;return Q.half?b/2:b}
 function startTimer(){
   clearInterval(timer);
-  Q.end=Date.now()+LEVELS[Q.li].secs*1000;
+  Q.end=Date.now()+getLevels()[Q.li].secs*1000;
   timer=setInterval(tick,250);tick();
 }
 function tick(){
   if(!Q)return;
-  const total=LEVELS[Q.li].secs*1000,left=Math.max(0,Q.end-Date.now());
+  const total=getLevels()[Q.li].secs*1000,left=Math.max(0,Q.end-Date.now());
   const s=Math.ceil(left/1000);
   $("qSecs").textContent=s;
   $("qFill").style.transform="scaleX("+(left/total)+")";
@@ -351,7 +426,7 @@ function tick(){
 }
 function mkBtn(txt,cls,fn){const b=document.createElement("button");b.type="button";b.textContent=txt;if(cls)b.className=cls;b.onclick=fn;return b}
 function drawQ(){
-  const L=LEVELS[Q.li],team=S.teams[Q.order[Q.pos]];
+  const L=getLevels()[Q.li],team=S.teams[Q.order[Q.pos]];
   $("qLv").textContent=L.name+": "+L.tag;
   $("qNo").textContent="لغز "+(Q.i+1)+" من 10";
   const p=$("qPts");p.textContent=fmt(curPts())+" نقاط";p.classList.toggle("half",Q.half);
@@ -382,7 +457,7 @@ function drawQ(){
 }
 function judge(ok){
   clearInterval(timer);
-  const ti=Q.order[Q.pos],team=S.teams[ti],L=LEVELS[Q.li];
+  const ti=Q.order[Q.pos],team=S.teams[ti];
   if(ok){
     const pts=curPts();team.score+=pts;
     S.done[Q.k]={team:ti,pts};
@@ -412,7 +487,7 @@ function showResults(){
   const top=r[0].t.score,winners=r.filter(x=>x.t.score===top);
   const solo=S.teams.length===1;
   $("rTitle").textContent=solo?"انتهت المسابقة":winners.length>1?"تعادل":"الفائز: "+winners[0].t.name;
-  $("rSub").textContent=Object.keys(S.done).length<TOTAL?"أُجيب عن "+Object.keys(S.done).length+" من "+TOTAL+" لغزاً.":"أُجيب عن الألغاز الثلاثين كلها.";
+  $("rSub").textContent=PACKS[S.packIdx].title+" · "+(Object.keys(S.done).length<TOTAL?"أُجيب عن "+Object.keys(S.done).length+" من "+TOTAL+" لغزاً.":"أُجيب عن الألغاز الثلاثين كلها.");
   const ol=$("rRank");ol.innerHTML="";
   r.forEach((x,n)=>{
     const li=document.createElement("li");if(x.t.score===top&&!solo)li.className="first";
@@ -432,10 +507,10 @@ function again(){
 /* ---------- wiring ---------- */
 $("startBtn").onclick=startGame;
 $("resetBtn").onclick=()=>{
-  if(Object.keys(S.done).length&&!confirmReset){confirmReset=true;$("resetBtn").textContent="اضغط مرة أخرى لمسح النتائج";setTimeout(()=>{confirmReset=false;$("resetBtn").textContent="تغيير الفرق"},3500);return}
-  confirmReset=false;$("resetBtn").textContent="تغيير الفرق";
+  if(Object.keys(S.done).length&&!confirmReset){confirmReset=true;$("resetBtn").textContent="اضغط مرة أخرى لمسح النتائج";setTimeout(()=>{confirmReset=false;$("resetBtn").textContent="تغيير الفرق أو اليوم"},3500);return}
+  confirmReset=false;$("resetBtn").textContent="تغيير الفرق أو اليوم";
   $("game").hidden=true;$("setup").hidden=false;S.playing=false;
-  setupCount=S.teams.length||2;S.teams.forEach((t,i)=>setupNames[i]=t.name);renderSetup();
+  setupPack=S.packIdx||0;setupCount=S.teams.length||2;S.teams.forEach((t,i)=>setupNames[i]=t.name);renderSetup();
 };
 let confirmReset=false;
 $("finishBtn").onclick=showResults;
@@ -450,7 +525,12 @@ document.addEventListener("keydown",e=>{
 
 function boot(data){
   renderSetup();
-  if(data&&data.S&&data.S.playing&&data.S.teams&&data.S.teams.length){S=data.S;showGame()}
+  if(data&&data.S&&data.S.playing&&data.S.teams&&data.S.teams.length){
+    S=data.S;
+    if(typeof S.packIdx!=="number"||!PACKS[S.packIdx])S.packIdx=0;
+    $("activeDayBadge").textContent="حزمة "+PACKS[S.packIdx].title;
+    showGame();
+  }
 }
 if(window.claude?.hot){
   window.claude.hot.snapshot(()=>({S}));
